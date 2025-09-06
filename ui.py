@@ -1,6 +1,40 @@
-import darkdetect_patch as darkdetect
+#--------------------------------------------------------------
+#  Copyright (C) 2025 EscapedShadows
+#
+#  Distributed under the terms of the Apache 2.0 License.
+#--------------------------------------------------------------
+
+import darkdetect
 import customtkinter as ctk
 import pygame
+import platform
+import subprocess
+
+if platform.system().lower() == "linux":
+    def theme():
+        try:
+            # Capture color-scheme
+            cs_out = subprocess.run(
+                ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                capture_output=True, text=True
+            )
+            cs_stdout = cs_out.stdout.lower().strip()
+
+            # Capture gtk-theme
+            gt_out = subprocess.run(
+                ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+                capture_output=True, text=True
+            )
+            gt_stdout = gt_out.stdout.lower().strip()
+
+        except Exception:
+            return "Light"
+
+        if "-dark" in gt_stdout or "-dark" in cs_stdout:
+            return "Dark"
+        return "Light"
+    
+    darkdetect.theme = theme
 
 # Init pygame
 pygame.init()
