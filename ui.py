@@ -22,25 +22,26 @@ current_selection = None
 def update_joysticks(js_element: ctk.CTkComboBox):
     global joystick_refs
     selected_joystick = None
-
     joystick_refs = []
     values = []
+
     for i in range(pygame.joystick.get_count()):
         joystick = pygame.joystick.Joystick(i)
         joystick.init()
         joystick_refs.append(joystick)
         values.append(f"{i+1}: {joystick.get_name()}")
-    
+
+    # Apply joysticks to selection box
     js_element.configure(values=values)
     if joystick_refs:
-        setup_joystick_display(joystick_refs[0])
+        setup_joystick_display(joystick_refs[0]) # Set the first available Joystick as selected, QoL changes planned later
         global current_selection
         current_selection = joystick_refs[0]
-
+        js_element.set(values[0])
 
 def setup_joystick_display(joystick):
     global axis_labels, button_labels
-
+    
     # Clear previous
     for widget in axes_frame.winfo_children():
         widget.destroy()
@@ -49,103 +50,99 @@ def setup_joystick_display(joystick):
     axis_labels.clear()
     button_labels.clear()
 
-    def get_scaled_font(frame, text="Axes"):
-        frame_width = frame.winfo_width() or 200
-        size = max(10, int(frame_width / 12))
-        return ctk.CTkFont(size=size, weight="bold")
-    
-    # Axes header
-    ctk.CTkLabel(axes_frame, text="Axes", font=get_scaled_font(axes_frame), anchor="center").pack(fill="x", pady=(0, 5))
+    # Dynamic detection planned
+    def get_scaled_font(base_size=12):
+        return ctk.CTkFont(size=base_size, weight="bold")
 
-    # Axis bars
+    #Axis bars
     for i in range(joystick.get_numaxes()):
-        bar_frame = ctk.CTkFrame(axes_frame, height=30, fg_color="black", corner_radius=5)
-        bar_frame.pack(fill="x", pady=5)
+        # Container frame for each axis
+        axis_container = ctk.CTkFrame(axes_frame, height=40)
+        axis_container.pack(fill="x", pady=3, padx=5)
+        #axis_container.pack_propagate(False) # Maintain height
 
-        # Fill frame for positive/negative
-        fill_frame = ctk.CTkFrame(bar_frame, height=30, fg_color="white", corner_radius=5, width=0)
+        # Bar background frame
+        bar_frame = ctk.CTkFrame(axis_container, height=20, fg_color="gray20", corner_radius=10)
+        bar_frame.pack(fill="x", pady=(5, 0))
+
+        # Fill frame for positive/negative indication
+        fill_frame = ctk.CTkFrame(bar_frame, height=20, fg_color="orange", corner_radius=10, width=0)
         fill_frame.place(relx=0.5, rely=0.5, anchor="center")
 
-        # Transparent text label on top
-        value_label = ctk.CTkLabel(bar_frame, text=f"Axis {i+1}: 0.000", anchor="center")
-        value_label.place(relx=0.5, rely=0.5, anchor="center")
+        # Value label below the bar
+        value_label = ctk.CTkLabel(axis_container, text=f"Axis {i+1}: 0.000", font=get_scaled_font())
+        value_label.pack(pady=(2, 0))
+
         axis_labels.append((bar_frame, fill_frame, value_label))
 
-    # Buttons header
-    ctk.CTkLabel(buttons_frame, text="Buttons", font=get_scaled_font(buttons_frame), anchor="center").pack(fill="x", pady=(0, 5))
-
+    # Button indicators
     for i in range(joystick.get_numbuttons()):
-        label = ctk.CTkLabel(buttons_frame, text=f"Button {i+1}: Released", font=get_scaled_font(buttons_frame), anchor="center", text_color="red")
-        label.pack(fill="x", pady=2)
-        button_labels.append(label)
+        button_frame = ctk.CTkFrame(buttons_frame, height=40)
+        button_frame.pack(fill="x", pady=2, padx=5)
+        #button_frame.pack_propagate(False)
 
-    # Resize fonts dynamically
-    def resize_fonts(event):
-        for _, _, lbl in axis_labels:
-            lbl.configure(font=get_scaled_font(event.widget, lbl.cget("text")))
-        for lbl in button_labels:
-            lbl.configure(font=get_scaled_font(event.widget, lbl.cget("text")))
+        status_label = ctk.CTkLabel(button_frame, text=f"Button {i+1}: Released", font=get_scaled_font(), text_color="red")
+        status_label.pack(pady=5)
 
-    axes_frame.bind("<Configure>", resize_fonts)
-    buttons_frame.bind("<Configure>", resize_fonts)
+        button_labels.append(status_label)
 
 def joystick_selected(choice):
     global current_selection
-    if choice:
+    if choice and joystick_refs:
         index_str, name = choice.split(": ", 1)
         index = int(index_str) - 1
-        joystick = joystick_refs[index]
-        current_selection = joystick_refs[index]
-        setup_joystick_display(joystick)
+        if 0 <= index < len(joystick_refs):
+            current_selection = joystick_refs[index]
+            setup_joystick_display(current_selection)
 
+# Main layout
 joystick_selector = ctk.CTkComboBox(app, values=[], command=joystick_selected)
 joystick_selector.grid(row=0, column=0, columnspan=2, pady=20, padx=20, sticky="ew")
 
-# Axes scrollable frame inside container
-axes_container = ctk.CTkFrame(app)
-axes_container.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
-axes_frame = ctk.CTkScrollableFrame(axes_container)
-axes_frame.pack(fill="both", expand=True)
+axes_frame = ctk.CTkScrollableFrame(app, label_text="Controller Axes")
+axes_frame.grid(row=1, column=0, sticky="nsew", padx=(10, 5), pady=10)
 
-# Buttons scrollable frame inside container
-buttons_container = ctk.CTkFrame(app)
-buttons_container.grid(row=1, column=1, sticky="nsew", padx=10, pady=10)
-buttons_frame = ctk.CTkScrollableFrame(buttons_container)
-buttons_frame.pack(fill="both", expand=True)
+buttons_frame = ctk.CTkScrollableFrame(app, label_text="Controller Buttons")
+buttons_frame.grid(row=1, column=1, sticky="nsew", padx=(5, 10), pady=10)
 
-# Configure weights
+# Configure grid weights for proper sizing
 app.grid_rowconfigure(1, weight=1)
 app.grid_columnconfigure(0, weight=1)
 app.grid_columnconfigure(1, weight=1)
 
+# Initialize joysticks
 update_joysticks(joystick_selector)
 
 # Joystick update loop
 def update_joystick_values():
     global current_selection
-    joystick = current_selection
     if current_selection is not None:
         pygame.event.pump()
+
+        # Update axis values
         for i, (bar_frame, fill_frame, value_label) in enumerate(axis_labels):
-            value = joystick.get_axis(i)
-            value_label.configure(text=f"Axis {i+1}: {value:>6.3f}")
+            value = current_selection.get_axis(i)
+            value_label.configure(text=f"Axis {i+1}: {value:.3f}")
 
-            bar_width = bar_frame.winfo_width() / 2
-            fill_width = bar_width * abs(value)
-            fill_frame.configure(width=fill_width)
+            # Update bar visualization
+            bar_width = bar_frame.winfo_width()
+            fill_width = bar_width * abs(value) / 2
+            fill_frame.configure(width=int(fill_width))
 
+            # Position based on value
             if value >= 0:
                 fill_frame.place(relx=0.5, rely=0.5, anchor="w")
             else:
                 fill_frame.place(relx=0.5, rely=0.5, anchor="e")
 
+        # Update button states
         for i, label in enumerate(button_labels):
-            state = joystick.get_button(i)
-            label.configure(text=f"Button {i+1}: {'Pressed' if state else 'Released'}", text_color="green" if state else "red")
+            state = current_selection.get_button(i)
+            label.configure(text=f"Button {i+1}: {'Pressed' if state else 'Released'}", text_color="lime" if state else "red")
 
     app.after(50, update_joystick_values)
 
-# Poll for joystick connect / disconnect
+# Poll for joystick connect/disconnect
 def poll_pygame_events():
     for event in pygame.event.get():
         if event.type == pygame.JOYDEVICEADDED or event.type == pygame.JOYDEVICEREMOVED:
@@ -153,5 +150,6 @@ def poll_pygame_events():
     app.after(500, poll_pygame_events)
 
 app.after(50, update_joystick_values)
-app.after(100, poll_pygame_events)
+app.after(50, poll_pygame_events)
+
 app.mainloop()
