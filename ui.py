@@ -147,7 +147,7 @@ def joystick_selected(choice):
 
 
 # Main layout
-joystick_selector = ctk.CTkComboBox(app, values=[], command=joystick_selected)
+joystick_selector = ctk.CTkComboBox(app, values=[], command=joystick_selected, variable=ctk.StringVar(value="No Joystick found!"))
 joystick_selector.grid(row=0, column=0, columnspan=2, pady=20, padx=20, sticky="ew")
 
 axes_frame = ctk.CTkScrollableFrame(app, label_text="Controller Axes")
@@ -155,6 +155,14 @@ axes_frame.grid(row=1, column=0, sticky="nsew", padx=(10, 5), pady=10)
 
 buttons_frame = ctk.CTkScrollableFrame(app, label_text="Controller Buttons")
 buttons_frame.grid(row=1, column=1, sticky="nsew", padx=(5, 10), pady=10)
+
+# Manual setup for Linux Machines (scrollwheel)
+if platform.system().lower() == "linux":
+    axes_frame.bind_all("<Button-4>", lambda e: axes_frame._parent_canvas.yview("scroll", -1, "units"))
+    axes_frame.bind_all("<Button-5>", lambda e: axes_frame._parent_canvas.yview("scroll", 1, "units"))
+
+    buttons_frame.bind_all("<Button-4>", lambda e: buttons_frame._parent_canvas.yview("scroll", -1, "units"))
+    buttons_frame.bind_all("<Button-5>", lambda e: buttons_frame._parent_canvas.yview("scroll", 1, "units"))
 
 # Configure grid weights for proper sizing
 app.grid_rowconfigure(1, weight=1)
